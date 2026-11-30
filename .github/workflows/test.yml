@@ -1,0 +1,52 @@
+name: ProcWarden Testing
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/test.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Check environment
+        run: |
+          sw_vers
+          clang++ --version
+          cmake --version
+
+      - name: Install dependencies
+        run: |
+          brew install coreutils
+
+      - name: Configure project
+        run: cmake --preset release
+
+      - name: Build project
+        run: cmake --build --preset release
+
+      - name: Run unit tests
+        run: ./build/release/bin/pw-tests
+
+      - name: Run scenario tests
+        run: |
+          failed=0
+          for f in tests/scenarios/0[1-8]_*.sh tests/scenarios/11_*.sh; do
+            echo "Testing $f"
+            if bash "$f"; then
+              echo "PASS: $f"
+            else
+              echo "FAIL: $f"
+              failed=$((failed + 1))
+            fi
+          done
+          exit "$failed"
